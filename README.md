@@ -1,4 +1,5 @@
 # MNIST Digit Recognizer (CNN)
+(A school project, 9th grade)
 
 A small project to recognize handwritten digits (0-9) using a Convolutional Neural Network trained on the MNIST dataset, with interactive drawing interfaces built with Tkinter and Pygame.
 
