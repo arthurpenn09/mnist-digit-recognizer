@@ -1,10 +1,11 @@
-import os
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox, ttk
+
 import numpy as np
-import cv2
 from PIL import Image, ImageDraw
-import tensorflow as tf
+
+from inference import load_model, predict_probabilities, top_predictions
+from preprocess import preprocess_digit_image
 
 
 class DigitRecognizerGUI:
@@ -20,23 +21,13 @@ class DigitRecognizerGUI:
         self.last_y = None
 
         # Load trained CNN model
-        self.model = self.load_model()
+        self.model = load_model()
 
         # In-memory image to draw on
         self.image = Image.new("L", (self.canvas_size, self.canvas_size), color=0)
         self.draw = ImageDraw.Draw(self.image)
 
         self.setup_ui()
-
-    def load_model(self):
-        paths = ["models/mnist_cnn_model.h5", "mnist_cnn_model.h5"]
-        for p in paths:
-            if os.path.exists(p):
-                try:
-                    return tf.keras.models.load_model(p)
-                except Exception as e:
-                    print(f"Could not load model from {p}: {e}")
-        return None
 
     def setup_ui(self):
         title_label = tk.Label(
@@ -106,7 +97,9 @@ class DigitRecognizerGUI:
         )
         self.pred_label.pack(pady=5)
 
-        tk.Label(right_col, text="Top Confidence:", font=("Arial", 10, "bold")).pack(anchor="w", pady=(10, 5))
+        tk.Label(
+            right_col, text="Top Confidence:", font=("Arial", 10, "bold")
+        ).pack(anchor="w", pady=(10, 5))
 
         self.prob_bars = []
         for i in range(3):
@@ -156,59 +149,23 @@ class DigitRecognizerGUI:
             pct_lbl.config(text="0%")
 
     def preprocess_image(self):
-        img_array = np.array(self.image)
-        if np.max(img_array) == 0:
-            return None
-
-        # Find bounding box around the drawing
-        coords = cv2.findNonZero(img_array)
-        x, y, w, h = cv2.boundingRect(coords)
-        cropped = img_array[y:y+h, x:x+w]
-
-        # Fit into a 20x20 box preserving aspect ratio
-        rows, cols = cropped.shape
-        if rows > cols:
-            factor = 20.0 / rows
-            rows = 20
-            cols = int(round(cols * factor))
-        else:
-            factor = 20.0 / cols
-            cols = 20
-            rows = int(round(rows * factor))
-
-        cols = max(1, cols)
-        rows = max(1, rows)
-        resized = cv2.resize(cropped, (cols, rows), interpolation=cv2.INTER_AREA)
-
-        # Center in 28x28
-        final_img = np.zeros((28, 28), dtype=np.uint8)
-        pad_top = (28 - rows) // 2
-        pad_left = (28 - cols) // 2
-        final_img[pad_top:pad_top+rows, pad_left:pad_left+cols] = resized
-
-        # Normalize to 0-1
-        normalized = final_img.astype("float32") / 255.0
-        return normalized.reshape(1, 28, 28, 1)
+        return preprocess_digit_image(np.array(self.image))
 
     def predict_digit(self):
         if self.model is None:
             messagebox.showerror("Error", "No trained model found. Run train.py first.")
             return
 
-        input_data = self.preprocess_image()
-        if input_data is None:
+        preds = predict_probabilities(self.model, np.array(self.image))
+        if preds is None:
             messagebox.showwarning("Warning", "Please draw a number first.")
             return
 
-        preds = self.model.predict(input_data, verbose=0)[0]
-        top_indices = np.argsort(preds)[::-1]
-
-        best_digit = top_indices[0]
+        ranked = top_predictions(preds, count=3)
+        best_digit = ranked[0][0]
         self.pred_label.config(text=f"{best_digit}")
 
-        for i in range(3):
-            idx = top_indices[i]
-            conf = float(preds[idx]) * 100
+        for i, (idx, conf) in enumerate(ranked):
             lbl, progress, pct_lbl = self.prob_bars[i]
             lbl.config(text=f"Digit {idx}:")
             progress["value"] = conf

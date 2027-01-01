@@ -1,11 +1,13 @@
 import os
+
 import tensorflow as tf
-from tensorflow.keras import layers, models
+
+from model import build_model
 
 
 def main():
     # Check GPU
-    gpus = tf.config.list_physical_devices('GPU')
+    gpus = tf.config.list_physical_devices("GPU")
     if gpus:
         print(f"GPU available: {gpus}")
     else:
@@ -23,22 +25,11 @@ def main():
     x_train = x_train.reshape(-1, 28, 28, 1)
     x_test = x_test.reshape(-1, 28, 28, 1)
 
-    # Build CNN model
-    model = models.Sequential([
-        layers.Conv2D(32, (3, 3), activation='relu', input_shape=(28, 28, 1)),
-        layers.MaxPooling2D((2, 2)),
-        layers.Conv2D(64, (3, 3), activation='relu'),
-        layers.MaxPooling2D((2, 2)),
-        layers.Flatten(),
-        layers.Dense(128, activation='relu'),
-        layers.Dropout(0.2),
-        layers.Dense(10, activation='softmax')
-    ])
-
+    model = build_model()
     model.compile(
-        optimizer='adam',
-        loss='sparse_categorical_crossentropy',
-        metrics=['accuracy']
+        optimizer="adam",
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"],
     )
 
     model.summary()
@@ -52,10 +43,10 @@ def main():
     print(f"\nTest Accuracy: {test_acc * 100:.2f}%")
 
     # Save trained weights
-    os.makedirs('models', exist_ok=True)
-    model.save('models/mnist_cnn_model.h5')
+    os.makedirs("models", exist_ok=True)
+    model.save("models/mnist_cnn_model.h5")
     print("Saved model to models/mnist_cnn_model.h5")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
